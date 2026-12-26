@@ -1,0 +1,9 @@
+{
+  "name": "asteroit-kusagi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Türkçe 3D Asteroit Kuşağı ve Madencilik Keşif uygulaması",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

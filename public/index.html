@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Asteroit Kuşağı ve Madencilik Keşfi</title>
+    <link rel="stylesheet" href="./css/app.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three.module.js",
+          "three/addons/": "./vendor/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark"></span>
+          <div>
+            <strong>Asteroit Kuşağı</strong>
+            <small>Madencilik Keşif Konsolu</small>
+          </div>
+        </div>
+
+        <form id="search-form" class="search" autocomplete="off">
+          <input id="search-input" type="search" placeholder="İsim veya numarayla ara: Ceres, 433, Bennu..." />
+          <button type="submit">Ara</button>
+          <div id="search-results" class="search-results hidden"></div>
+        </form>
+
+        <div class="quick-picks" id="quick-picks">
+          <button type="button" data-query="Ceres">Ceres</button>
+          <button type="button" data-query="Vesta">Vesta</button>
+          <button type="button" data-query="Pallas">Pallas</button>
+          <button type="button" data-query="Eros">Eros</button>
+          <button type="button" data-query="Psyche">Psyche</button>
+          <button type="button" data-query="Bennu">Bennu</button>
+          <button type="button" data-query="Apophis">Apophis</button>
+        </div>
+      </header>
+
+      <main class="stage">
+        <canvas id="scene"></canvas>
+
+        <div class="hud hud-left">
+          <div class="hud-card">
+            <div class="hud-label">Simülasyon zamanı</div>
+            <div id="sim-date" class="hud-value">—</div>
+          </div>
+          <div class="hud-card">
+            <div class="hud-label">Yüklü cisim</div>
+            <div id="body-count" class="hud-value">Yükleniyor…</div>
+          </div>
+          <div class="controls">
+            <button id="play-btn" type="button">Duraklat</button>
+            <label>
+              Hız
+              <input id="speed-slider" type="range" min="0" max="100" value="42" />
+              <span id="speed-label">18 gün/sn</span>
+            </label>
+            <button id="reset-btn" type="button">Kamerayı Sıfırla</button>
+          </div>
+          <div class="legend">
+            <span><i class="sun"></i>Güneş</span>
+            <span><i class="mba"></i>Ana kuşak</span>
+            <span><i class="neo"></i>NEO</span>
+            <span><i class="planet"></i>İç gezegenler</span>
+          </div>
+          <p class="hint">Sürükleyerek döndürün, tekerlekle yakınlaşın, bir asteroide tıklayın.</p>
+        </div>
+
+        <aside class="panel" id="panel">
+          <div id="panel-empty" class="panel-empty">
+            <h2>Hedef seçilmedi</h2>
+            <p>Kuşaktaki bir asteroide tıklayın veya üstten ünlü bir cismi seçin. MPC yörüngesi, Asterank değeri ve Skymorph kareleri burada açılır.</p>
+          </div>
+
+          <div id="panel-body" class="panel-body hidden">
+            <div class="panel-kicker" id="orbit-class">—</div>
+            <h2 id="asteroid-name">—</h2>
+            <div class="meta-row">
+              <span id="asteroid-number">—</span>
+              <span id="asteroid-diameter">—</span>
+              <span id="asteroid-spec">—</span>
+            </div>
+
+            <section>
+              <h3>Asterank değerleri</h3>
+              <div id="asterank-status" class="muted">Veri bekleniyor…</div>
+              <dl class="stats" id="asterank-stats"></dl>
+            </section>
+
+            <section>
+              <h3>Madencilik maliyet ve fizibilite</h3>
+              <p class="note">Bu hesap bir simülasyon modelidir. Gerçek delta-v ve Asterank tahmini değeri kullanılır; fırlatma maliyeti ile görev ölçeği varsayımsal girdilerdir.</p>
+              <label class="slider-row">
+                Fırlatma maliyeti
+                <input id="launch-cost" type="range" min="40" max="900" value="180" />
+                <span id="launch-cost-label">180 milyon $</span>
+              </label>
+              <label class="slider-row">
+                Görev ölçeği
+                <input id="mission-scale" type="range" min="1" max="100" value="24" />
+                <span id="mission-scale-label">24</span>
+              </label>
+              <div class="compare">
+                <div>
+                  <span>Tahmini görev maliyeti</span>
+                  <strong id="mission-cost">—</strong>
+                </div>
+                <div>
+                  <span>Potansiyel getiri</span>
+                  <strong id="mission-return">—</strong>
+                </div>
+              </div>
+              <div class="bars">
+                <div class="bar"><i id="cost-bar"></i></div>
+                <div class="bar alt"><i id="return-bar"></i></div>
+              </div>
+              <p id="feasibility" class="feasibility">—</p>
+            </section>
+
+            <section>
+              <h3>NEAT teleskop arşivi</h3>
+              <div id="sky-status" class="muted">Arşiv sorgulanıyor…</div>
+              <div id="sky-viewer" class="sky-viewer hidden">
+                <img id="sky-image" alt="NEAT teleskop karesi" />
+                <div class="sky-meta">
+                  <button id="sky-prev" type="button">Önceki kare</button>
+                  <div>
+                    <div id="sky-time">—</div>
+                    <div id="sky-mag">—</div>
+                  </div>
+                  <button id="sky-next" type="button">Sonraki kare</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </aside>
+
+        <div id="loading" class="loading">
+          <div class="spinner"></div>
+          <p>MPC yörünge kataloğu yükleniyor…</p>
+        </div>
+        <div id="toast" class="toast hidden"></div>
+      </main>
+    </div>
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
