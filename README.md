@@ -1,8 +1,8 @@
 # Asteroid Belt and Mining Explorer
 
-Interactive 3D asteroid belt app with an English interface. Orbits come from MPC data, economic values from Asterank, and telescope frames from the Skymorph / NEAT archive.
+Interactive 3D asteroid belt app that fetches live data from public APIs. Orbits come from the MPC catalog, economic values from Asterank, and telescope frames from the Skymorph / NEAT archive.
 
-Live site: [https://atalayx42.github.io/asteroit-kusagi/](https://atalayx42.github.io/asteroit-kusagi/)
+Live site: [https://atalayx42.github.io/asteroid-belt-explorer/](https://atalayx42.github.io/asteroid-belt-explorer/)
 
 ## Run locally
 
