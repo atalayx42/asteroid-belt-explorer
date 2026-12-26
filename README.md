@@ -1,31 +1,37 @@
-# Asteroit Kuşağı ve Madencilik Keşfi
+# Asteroid Belt and Mining Explorer
 
-Türkçe arayüzlü, etkileşimli 3D asteroit kuşağı uygulaması. Yörüngeler MPC verisinden, ekonomik değerler Asterank’tan, teleskop kareleri Skymorph / NEAT arşivinden gelir.
+Interactive 3D asteroid belt app with an English interface. Orbits come from MPC data, economic values from Asterank, and telescope frames from the Skymorph / NEAT archive.
 
-## Çalıştırma
+Live site: [https://atalayx42.github.io/asteroit-kusagi/](https://atalayx42.github.io/asteroit-kusagi/)
 
-Windows’ta `start.bat` dosyasına çift tıklayın veya:
+## Run locally
+
+On Windows, double-click `start.bat` or run:
 
 ```bash
 node server.js
 ```
 
-Ardından tarayıcıda [http://localhost:8787](http://localhost:8787) adresini açın.
+Then open [http://localhost:8787](http://localhost:8787) in the browser.
 
-İlk açılışta sunucu MPC kataloğunu indirip `cache/belt.json` içine yazar. Sonraki açılışlar bu önbellekten hızlanır.
+On first launch the server downloads the MPC catalog and writes it to `cache/belt.json`. Later launches reuse that cache.
 
-## Veri kaynakları
+## GitHub Pages
+
+The `public/` folder is a static site. GitHub Pages serves `public/data/belt.json` and the browser calls the Asterank APIs directly, because those endpoints allow CORS. The local Node server is only needed for development.
+
+## Data sources
 
 - MPC: `https://www.asterank.com/api/mpc`
 - Asterank: `https://www.asterank.com/api/asterank`
-- Skymorph arama: `https://www.asterank.com/api/skymorph/search`
-- Skymorph görüntü: `fast_image`, gerekirse `image`
+- Skymorph search: `https://www.asterank.com/api/skymorph/search`
+- Skymorph image: `fast_image`, falling back to `image`
 
-Tarayıcı CORS kısıtı yaşamaması için tüm uzak istekler yerel `/api/*` vekili üzerinden geçer. Arşivde kare yoksa uygulama bunu açıkça yazar; sahte teleskop görseli kullanılmaz.
+If the archive has no frame, the app says so; it never uses a fake telescope image.
 
-## Kontroller
+## Controls
 
-- Sahneyi sürükleyerek döndürün, tekerlekle yakınlaşın
-- Bir asteroide tıklayarak seçin
-- Oynat / Duraklat, hız kaydırıcısı ve Kamerayı Sıfırla
-- Üstteki arama kutusu veya Ceres, Vesta, Eros, Psyche gibi hızlı seçimler
+- Drag to rotate the scene, scroll to zoom
+- Click an asteroid to select it
+- Play / Pause, speed slider, and Reset Camera
+- Search box at the top, or quick picks such as Ceres, Vesta, Eros, and Psyche

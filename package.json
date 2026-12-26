@@ -2,7 +2,7 @@
   "name": "asteroit-kusagi",
   "version": "1.0.0",
   "private": true,
-  "description": "Türkçe 3D Asteroit Kuşağı ve Madencilik Keşif uygulaması",
+  "description": "English 3D asteroid belt and mining explorer",
   "scripts": {
     "start": "node server.js"
   }

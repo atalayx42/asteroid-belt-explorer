@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Asteroit Kuşağı ve Madencilik Keşfi</title>
+    <title>Asteroid Belt and Mining Explorer</title>
     <link rel="stylesheet" href="./css/app.css" />
     <script type="importmap">
       {
@@ -18,16 +18,16 @@
     <div id="app">
       <header class="topbar">
         <div class="brand">
-          <span class="brand-mark"></span>
+          <span class="brand-mark" aria-hidden="true"></span>
           <div>
-            <strong>Asteroit Kuşağı</strong>
-            <small>Madencilik Keşif Konsolu</small>
+            <strong>Asteroid Belt</strong>
+            <small>Mission Control · Mining Explorer</small>
           </div>
         </div>
 
         <form id="search-form" class="search" autocomplete="off">
-          <input id="search-input" type="search" placeholder="İsim veya numarayla ara: Ceres, 433, Bennu..." />
-          <button type="submit">Ara</button>
+          <input id="search-input" type="search" placeholder="Search target: Ceres, 433, Bennu..." />
+          <button type="submit">Search</button>
           <div id="search-results" class="search-results hidden"></div>
         </form>
 
@@ -47,35 +47,40 @@
 
         <div class="hud hud-left">
           <div class="hud-card">
-            <div class="hud-label">Simülasyon zamanı</div>
+            <div class="hud-label">Simulation time</div>
             <div id="sim-date" class="hud-value">—</div>
           </div>
           <div class="hud-card">
-            <div class="hud-label">Yüklü cisim</div>
-            <div id="body-count" class="hud-value">Yükleniyor…</div>
+            <div class="hud-label">Loaded bodies</div>
+            <div id="body-count" class="hud-value">Loading…</div>
           </div>
           <div class="controls">
-            <button id="play-btn" type="button">Duraklat</button>
+            <button id="play-btn" type="button">Pause</button>
             <label>
-              Hız
+              Speed
               <input id="speed-slider" type="range" min="0" max="100" value="42" />
-              <span id="speed-label">18 gün/sn</span>
+              <span id="speed-label">18 days/s</span>
             </label>
-            <button id="reset-btn" type="button">Kamerayı Sıfırla</button>
+            <button id="reset-btn" type="button">Reset Camera</button>
           </div>
           <div class="legend">
-            <span><i class="sun"></i>Güneş</span>
-            <span><i class="mba"></i>Ana kuşak</span>
+            <span><i class="sun"></i>Sun</span>
+            <span><i class="mba"></i>Main belt</span>
             <span><i class="neo"></i>NEO</span>
-            <span><i class="planet"></i>İç gezegenler</span>
+            <span><i class="planet"></i>Inner planets</span>
           </div>
-          <p class="hint">Sürükleyerek döndürün, tekerlekle yakınlaşın, bir asteroide tıklayın.</p>
+          <p class="hint">Drag to rotate, scroll to zoom, click an asteroid.</p>
         </div>
 
         <aside class="panel" id="panel">
+          <div class="panel-head">
+            <span>Target telemetry</span>
+            <span>Live</span>
+          </div>
+
           <div id="panel-empty" class="panel-empty">
-            <h2>Hedef seçilmedi</h2>
-            <p>Kuşaktaki bir asteroide tıklayın veya üstten ünlü bir cismi seçin. MPC yörüngesi, Asterank değeri ve Skymorph kareleri burada açılır.</p>
+            <h2>No target selected</h2>
+            <p>Click an asteroid in the belt or pick a famous body above. The MPC orbit, Asterank value, and Skymorph frames open here.</p>
           </div>
 
           <div id="panel-body" class="panel-body hidden">
@@ -88,31 +93,31 @@
             </div>
 
             <section>
-              <h3>Asterank değerleri</h3>
-              <div id="asterank-status" class="muted">Veri bekleniyor…</div>
+              <h3>Asterank values</h3>
+              <div id="asterank-status" class="muted">Waiting for data…</div>
               <dl class="stats" id="asterank-stats"></dl>
             </section>
 
             <section>
-              <h3>Madencilik maliyet ve fizibilite</h3>
-              <p class="note">Bu hesap bir simülasyon modelidir. Gerçek delta-v ve Asterank tahmini değeri kullanılır; fırlatma maliyeti ile görev ölçeği varsayımsal girdilerdir.</p>
+              <h3>Mining cost and feasibility</h3>
+              <p class="note">This calculation is a simulation model. It uses real delta-v and the Asterank estimated value; launch cost and mission scale are hypothetical inputs.</p>
               <label class="slider-row">
-                Fırlatma maliyeti
+                Launch cost
                 <input id="launch-cost" type="range" min="40" max="900" value="180" />
-                <span id="launch-cost-label">180 milyon $</span>
+                <span id="launch-cost-label">$180 million</span>
               </label>
               <label class="slider-row">
-                Görev ölçeği
+                Mission scale
                 <input id="mission-scale" type="range" min="1" max="100" value="24" />
                 <span id="mission-scale-label">24</span>
               </label>
               <div class="compare">
                 <div>
-                  <span>Tahmini görev maliyeti</span>
+                  <span>Estimated mission cost</span>
                   <strong id="mission-cost">—</strong>
                 </div>
                 <div>
-                  <span>Potansiyel getiri</span>
+                  <span>Potential return</span>
                   <strong id="mission-return">—</strong>
                 </div>
               </div>
@@ -124,17 +129,17 @@
             </section>
 
             <section>
-              <h3>NEAT teleskop arşivi</h3>
-              <div id="sky-status" class="muted">Arşiv sorgulanıyor…</div>
+              <h3>NEAT telescope archive</h3>
+              <div id="sky-status" class="muted">Querying archive…</div>
               <div id="sky-viewer" class="sky-viewer hidden">
-                <img id="sky-image" alt="NEAT teleskop karesi" />
+                <img id="sky-image" alt="NEAT telescope frame" />
                 <div class="sky-meta">
-                  <button id="sky-prev" type="button">Önceki kare</button>
+                  <button id="sky-prev" type="button">Previous frame</button>
                   <div>
                     <div id="sky-time">—</div>
                     <div id="sky-mag">—</div>
                   </div>
-                  <button id="sky-next" type="button">Sonraki kare</button>
+                  <button id="sky-next" type="button">Next frame</button>
                 </div>
               </div>
             </section>
@@ -143,7 +148,7 @@
 
         <div id="loading" class="loading">
           <div class="spinner"></div>
-          <p>MPC yörünge kataloğu yükleniyor…</p>
+          <p>Loading MPC orbit catalog…</p>
         </div>
         <div id="toast" class="toast hidden"></div>
       </main>

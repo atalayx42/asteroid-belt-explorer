@@ -66,7 +66,7 @@ export function julianDate(date = new Date()) {
 
 export function formatJd(jd) {
   const date = new Date((jd - 2440587.5) * 86400000);
-  return date.toLocaleString("tr-TR", {
+  return date.toLocaleString("en-US", {
     year: "numeric",
     month: "short",
     day: "2-digit",

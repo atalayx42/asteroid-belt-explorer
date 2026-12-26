@@ -76,7 +76,7 @@ function fetchRemote(url, { binary = false, timeout = REQUEST_TIMEOUT_MS } = {})
       url,
       {
         headers: {
-          "User-Agent": "AsteroitKusagi/1.0 (educational local proxy)",
+          "User-Agent": "AsteroidBelt/1.0 (educational local proxy)",
           Accept: binary ? "*/*" : "application/json,text/plain,*/*",
         },
       },
@@ -95,7 +95,7 @@ function fetchRemote(url, { binary = false, timeout = REQUEST_TIMEOUT_MS } = {})
       }
     );
     req.setTimeout(timeout, () => {
-      req.destroy(new Error("Uzak istek zaman aşımına uğradı"));
+      req.destroy(new Error("Remote request timed out"));
     });
     req.on("error", reject);
   });
@@ -116,7 +116,7 @@ async function fetchRemoteRetry(url, options = {}, attempts = 3) {
       if (i < attempts - 1) await sleep(700 * (i + 1));
     }
   }
-  throw lastError || new Error("Uzak istek başarısız");
+  throw lastError || new Error("Remote request failed");
 }
 
 function parseJsonSafe(text) {
@@ -156,9 +156,24 @@ function mpcEpochToJd(epoch) {
 function classifyOrbit(a, e) {
   const q = a * (1 - e);
   if (q < 1.3) return "NEO";
-  if (a >= 2.0 && a <= 3.5) return "Ana Kuşak";
-  if (a > 1.3 && a < 2.0) return "Mars-kesen";
-  return "Diğer";
+  if (a >= 2.0 && a <= 3.5) return "Main Belt";
+  if (a > 1.3 && a < 2.0) return "Mars-crosser";
+  return "Other";
+}
+
+function englishOrbitClass(value) {
+  if (value === "Ana Kuşak") return "Main Belt";
+  if (value === "Mars-kesen") return "Mars-crosser";
+  if (value === "Diğer") return "Other";
+  return value;
+}
+
+function englishBeltDataset(dataset) {
+  if (!dataset || !Array.isArray(dataset.asteroids)) return dataset;
+  for (const item of dataset.asteroids) {
+    item.orbitClass = englishOrbitClass(item.orbitClass);
+  }
+  return dataset;
 }
 
 function normalizeMpc(row) {
@@ -200,7 +215,7 @@ async function mpcQuery(query, limit) {
     throw new Error(`MPC API ${result.status}`);
   }
   const data = parseJsonSafe(result.text);
-  if (!Array.isArray(data)) throw new Error("MPC API beklenmeyen yanıt döndürdü");
+  if (!Array.isArray(data)) throw new Error("MPC API returned an unexpected response");
   return data;
 }
 
@@ -211,7 +226,7 @@ async function asterankQuery(query, limit) {
     throw new Error(`Asterank API ${result.status}`);
   }
   const data = parseJsonSafe(result.text);
-  if (!Array.isArray(data)) throw new Error("Asterank API beklenmeyen yanıt döndürdü");
+  if (!Array.isArray(data)) throw new Error("Asterank API returned an unexpected response");
   return data;
 }
 
@@ -276,7 +291,7 @@ async function buildBeltDataset() {
     source: "MPC / Asterank",
     count: selected.length,
     neoCount: selected.filter((item) => item.orbitClass === "NEO").length,
-    mbaCount: selected.filter((item) => item.orbitClass === "Ana Kuşak").length,
+    mbaCount: selected.filter((item) => item.orbitClass === "Main Belt").length,
     asteroids: selected,
   };
 }
@@ -286,7 +301,7 @@ function readBeltCache() {
   try {
     const parsed = JSON.parse(fs.readFileSync(BELT_CACHE, "utf8"));
     if (!parsed || !Array.isArray(parsed.asteroids) || parsed.asteroids.length < 1000) return null;
-    return parsed;
+    return englishBeltDataset(parsed);
   } catch {
     return null;
   }
@@ -313,7 +328,7 @@ async function getBeltDataset({ force = false } = {}) {
   }
   if (cached) {
     beltPromise.catch((error) => {
-      console.error("Kuşak önbelleği yenilenemedi:", error.message);
+      console.error("Belt cache could not be refreshed:", error.message);
     });
     return cached;
   }
@@ -324,12 +339,12 @@ function serveStatic(req, res, pathname) {
   const safePath = pathname === "/" ? "/index.html" : pathname;
   const filePath = path.normalize(path.join(PUBLIC_DIR, safePath));
   if (!filePath.startsWith(PUBLIC_DIR)) {
-    sendText(res, 403, "Yasak");
+    sendText(res, 403, "Forbidden");
     return;
   }
   fs.readFile(filePath, (error, data) => {
     if (error) {
-      sendText(res, 404, "Bulunamadı");
+      sendText(res, 404, "Not found");
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
@@ -343,7 +358,7 @@ async function proxyJson(res, remoteUrl) {
     const result = await fetchRemoteRetry(remoteUrl);
     const payload = parseJsonSafe(result.text);
     if (payload === null) {
-      sendJson(res, 502, { error: "Uzak API JSON döndürmedi", status: result.status });
+      sendJson(res, 502, { error: "Remote API did not return JSON", status: result.status });
       return;
     }
     sendJson(res, result.status >= 400 ? result.status : 200, payload);
@@ -523,7 +538,7 @@ async function fetchSkymorphImage(key) {
       if (i < attempt.tries - 1) await sleep(800 * (i + 1));
     }
   }
-  const error = new Error("Skymorph görüntüsü alınamadı");
+  const error = new Error("Skymorph image could not be retrieved");
   error.status = lastStatus || 502;
   throw error;
 }
@@ -541,7 +556,7 @@ async function handleApi(req, res, url) {
       const dataset = await getBeltDataset();
       sendJson(res, 200, dataset);
     } catch (error) {
-      sendJson(res, 502, { error: `Kuşak verisi alınamadı: ${error.message}` });
+      sendJson(res, 502, { error: `Belt data could not be loaded: ${error.message}` });
     }
     return;
   }
@@ -592,7 +607,7 @@ async function handleApi(req, res, url) {
   if (pathname === "/api/skymorph/fast_image" || pathname === "/api/skymorph/image") {
     const key = searchParams.get("key");
     if (!key) {
-      sendJson(res, 400, { error: "key gerekli" });
+      sendJson(res, 400, { error: "key is required" });
       return;
     }
     try {
@@ -609,7 +624,7 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  sendJson(res, 404, { error: "Bilinmeyen API yolu" });
+  sendJson(res, 404, { error: "Unknown API path" });
 }
 
 const server = http.createServer(async (req, res) => {
@@ -626,12 +641,12 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Asteroit Kuşağı: http://localhost:${PORT}`);
+  console.log(`Asteroid Belt: http://localhost:${PORT}`);
   getBeltDataset()
     .then((dataset) => {
-      console.log(`Kuşak hazır: ${dataset.count} asteroit (${dataset.neoCount} NEO, ${dataset.mbaCount} ana kuşak)`);
+      console.log(`Belt ready: ${dataset.count} asteroids (${dataset.neoCount} NEO, ${dataset.mbaCount} main belt)`);
     })
     .catch((error) => {
-      console.error("İlk kuşak önbelleği oluşturulamadı:", error.message);
+      console.error("Initial belt cache could not be created:", error.message);
     });
 });

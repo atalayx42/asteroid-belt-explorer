@@ -9,13 +9,14 @@ import {
   keplerPosition,
   orbitPoints,
 } from "./orbits.js";
+import { loadBelt, lookupAsterank, searchAsteroids, searchSkymorph, skyImageUrls } from "./api.js";
 
 const PLANETS = [
-  { name: "Merkür", a: 0.387098, e: 0.20563, i: 7.005, om: 48.331, w: 29.124, M: 174.796, n: 4.092334, color: 0xb1b1b1, size: 0.55 },
-  { name: "Venüs", a: 0.723332, e: 0.006772, i: 3.3946, om: 76.68, w: 54.884, M: 50.416, n: 1.60213, color: 0xe6c27a, size: 0.78 },
-  { name: "Dünya", a: 1.000001, e: 0.016708, i: 0.00005, om: -11.26, w: 114.208, M: 357.517, n: 0.9856, color: 0x4f8cff, size: 0.84 },
+  { name: "Mercury", a: 0.387098, e: 0.20563, i: 7.005, om: 48.331, w: 29.124, M: 174.796, n: 4.092334, color: 0xb1b1b1, size: 0.55 },
+  { name: "Venus", a: 0.723332, e: 0.006772, i: 3.3946, om: 76.68, w: 54.884, M: 50.416, n: 1.60213, color: 0xe6c27a, size: 0.78 },
+  { name: "Earth", a: 1.000001, e: 0.016708, i: 0.00005, om: -11.26, w: 114.208, M: 357.517, n: 0.9856, color: 0x4f8cff, size: 0.84 },
   { name: "Mars", a: 1.523679, e: 0.0934, i: 1.85, om: 49.558, w: 286.502, M: 19.373, n: 0.52402, color: 0xd36b4a, size: 0.68 },
-  { name: "Jüpiter", a: 5.2044, e: 0.0489, i: 1.303, om: 100.464, w: 273.867, M: 20.02, n: 0.083085, color: 0xd9b48a, size: 1.7 },
+  { name: "Jupiter", a: 5.2044, e: 0.0489, i: 1.303, om: 100.464, w: 273.867, M: 20.02, n: 0.083085, color: 0xd9b48a, size: 1.7 },
 ];
 
 const canvas = document.getElementById("scene");
@@ -48,10 +49,10 @@ const state = {
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setClearColor(0x03050a, 1);
+renderer.setClearColor(0x000000, 1);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x03050a, 0.0018);
+scene.fog = new THREE.FogExp2(0x000000, 0.0016);
 
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 4000);
 const DEFAULT_CAMERA = new THREE.Vector3(0, 78, 148);
@@ -77,7 +78,7 @@ scene.add(sunLight);
 const planetGroup = new THREE.Group();
 const planetMeshes = [];
 for (const planet of PLANETS) {
-  const orbit = makeOrbitLine(planet, 0x3b4d68, 0.55);
+  const orbit = makeOrbitLine(planet, 0x4a4a4a, 0.7);
   planetGroup.add(orbit);
   const mesh = new THREE.Mesh(
     new THREE.SphereGeometry(planet.size, 24, 24),
@@ -134,7 +135,7 @@ function createStarfield() {
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  return new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xc9d7ee, size: 1.3, sizeAttenuation: true }));
+  return new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xd8d8d8, size: 1.15, sizeAttenuation: true }));
 }
 
 function makeLabel(text) {
@@ -142,11 +143,11 @@ function makeLabel(text) {
   canvasLabel.width = 256;
   canvasLabel.height = 64;
   const ctx = canvasLabel.getContext("2d");
-  ctx.font = "30px Segoe UI";
+  ctx.font = "30px 'San Francisco', 'SF Pro Text', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
   ctx.lineWidth = 6;
-  ctx.strokeStyle = "rgba(3,5,10,0.9)";
+  ctx.strokeStyle = "rgba(0,0,0,0.92)";
   ctx.strokeText(text, 8, 42);
-  ctx.fillStyle = "rgba(232,238,248,0.96)";
+  ctx.fillStyle = "rgba(244,244,244,0.96)";
   ctx.fillText(text, 8, 42);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvasLabel), transparent: true, depthWrite: false }));
   sprite.scale.set(11, 2.8, 1);
@@ -161,10 +162,18 @@ function makeOrbitLine(elements, colorHex, opacity) {
   return new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity }));
 }
 
+function normalizeOrbitClass(value) {
+  if (value === "Ana Kuşak" || value === "Main Belt") return "Main Belt";
+  if (value === "Mars-kesen" || value === "Mars-crosser") return "Mars-crosser";
+  if (value === "Diğer" || value === "Other") return "Other";
+  return value || "Unknown";
+}
+
 function asteroidColor(item) {
-  if (item.orbitClass === "NEO") return 0x67e8f9;
-  if (item.orbitClass === "Mars-kesen") return 0xfbbf24;
-  return 0xc4b5a0;
+  const orbitClass = normalizeOrbitClass(item.orbitClass);
+  if (orbitClass === "NEO") return 0x9ad7ea;
+  if (orbitClass === "Mars-crosser") return 0xd0d0d0;
+  return 0xbdbdbd;
 }
 
 function asteroidScale(item) {
@@ -235,7 +244,7 @@ function updateSelectionVisuals() {
   if (!selectedMarker) {
     selectedMarker = new THREE.Mesh(
       new THREE.SphereGeometry(1, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0xf5c16c, transparent: true, opacity: 0.9 })
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 })
     );
     scene.add(selectedMarker);
   }
@@ -252,7 +261,7 @@ function drawSelectedOrbit(item) {
   const pts = orbitPoints(item, 280).map((p) => new THREE.Vector3(p.x, p.y, p.z));
   selectedOrbit = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints(pts),
-    new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.95 })
+    new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 })
   );
   scene.add(selectedOrbit);
 }
@@ -278,21 +287,22 @@ function showToast(message) {
 }
 
 function formatMoney(value) {
-  if (value === null || value === undefined || !Number.isFinite(value)) return "veri yok";
+  if (value === null || value === undefined || !Number.isFinite(value)) return "no data";
   const abs = Math.abs(value);
-  if (abs >= 1e12) return `${(value / 1e12).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} trilyon $`;
-  if (abs >= 1e9) return `${(value / 1e9).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} milyar $`;
-  if (abs >= 1e6) return `${(value / 1e6).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} milyon $`;
-  if (abs >= 1e3) return `${(value / 1e3).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} bin $`;
-  if (abs > 0 && abs < 1) return "≈ 0 $";
-  return `${value.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} $`;
+  const sign = value < 0 ? "-" : "";
+  if (abs >= 1e12) return `${sign}$${(abs / 1e12).toLocaleString("en-US", { maximumFractionDigits: 2 })} trillion`;
+  if (abs >= 1e9) return `${sign}$${(abs / 1e9).toLocaleString("en-US", { maximumFractionDigits: 2 })} billion`;
+  if (abs >= 1e6) return `${sign}$${(abs / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 })} million`;
+  if (abs >= 1e3) return `${sign}$${(abs / 1e3).toLocaleString("en-US", { maximumFractionDigits: 1 })} thousand`;
+  if (abs > 0 && abs < 1) return "≈ $0";
+  return `${sign}$${abs.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 }
 
 function formatNumber(value, digits = 2) {
-  if (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))) return "veri yok";
+  if (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))) return "no data";
   const n = Number(value);
   if (n !== 0 && Math.abs(n) < 0.001) return n.toExponential(2);
-  return n.toLocaleString("tr-TR", { maximumFractionDigits: digits });
+  return n.toLocaleString("en-US", { maximumFractionDigits: digits });
 }
 
 function parseLooseNumber(value) {
@@ -301,11 +311,43 @@ function parseLooseNumber(value) {
   return Number.isFinite(n) ? n : null;
 }
 
+function bodyDiameterKm(item, asterank) {
+  return (
+    parseLooseNumber(asterank?.diameter) ||
+    parseLooseNumber(asterank?.est_diameter) ||
+    estimateDiameterKm(item.H, parseLooseNumber(asterank?.albedo) || 0.15)
+  );
+}
+
+function estimateFallbackPrice(item, asterank) {
+  const diameter = bodyDiameterKm(item, asterank);
+  if (!diameter) return null;
+  const spec = String(asterank?.spec || asterank?.spec_B || "").toUpperCase();
+  const density = spec.startsWith("M") || spec.startsWith("X") ? 5.3 : spec.startsWith("S") ? 2.7 : spec.startsWith("C") ? 1.3 : 2.0;
+  const usdPerKg = spec.startsWith("M") || spec.startsWith("X") ? 0.8 : spec.startsWith("S") ? 0.15 : 0.05;
+  const radiusM = (diameter * 1000) / 2;
+  const massKg = (4 / 3) * Math.PI * radiusM ** 3 * density * 1000;
+  return massKg * usdPerKg;
+}
+
+function resolvePrice(item, asterank) {
+  const reported = parseLooseNumber(asterank?.price);
+  if (reported && reported > 1) {
+    return { value: reported, source: "asterank", reported };
+  }
+  const estimated = estimateFallbackPrice(item, asterank);
+  return {
+    value: estimated || 0,
+    source: estimated ? "estimate" : reported === 0 ? "zero" : "missing",
+    reported,
+  };
+}
+
 function orbitClassLabel(item, asterank) {
   if (asterank?.pha === "Y") return "PHA";
   if (asterank?.neo === "Y") return "NEO";
-  if (asterank?.class === "MBA") return "Ana Kuşak";
-  return item.orbitClass || "Bilinmiyor";
+  if (asterank?.class === "MBA") return "Main Belt";
+  return normalizeOrbitClass(item.orbitClass);
 }
 
 function diameterLabel(item, asterank) {
@@ -314,7 +356,7 @@ function diameterLabel(item, asterank) {
   if (measured) return `${formatNumber(measured, 2)} km`;
   if (estimated) return `~${formatNumber(estimated, 2)} km`;
   const fromH = estimateDiameterKm(item.H, parseLooseNumber(asterank?.albedo) || 0.15);
-  return fromH ? `~${formatNumber(fromH, 2)} km (H)` : "çap yok";
+  return fromH ? `~${formatNumber(fromH, 2)} km (H)` : "no diameter";
 }
 
 function setPanelVisible(hasSelection) {
@@ -328,26 +370,26 @@ function renderAsterank(item, asterank) {
   document.getElementById("orbit-class").textContent = orbitClassLabel(item, asterank);
   document.getElementById("asteroid-name").textContent = asterank?.full_name || item.readable_des || item.name;
   document.getElementById("asteroid-number").textContent = `No: ${item.number || "—"}`;
-  document.getElementById("asteroid-diameter").textContent = `Çap: ${diameterLabel(item, asterank)}`;
-  document.getElementById("asteroid-spec").textContent = `Spektral tip: ${asterank?.spec || asterank?.spec_B || "bilinmiyor"}`;
+  document.getElementById("asteroid-diameter").textContent = `Diameter: ${diameterLabel(item, asterank)}`;
+  document.getElementById("asteroid-spec").textContent = `Spectral type: ${asterank?.spec || asterank?.spec_B || "unknown"}`;
 
   if (!asterank) {
-    status.textContent = "Bu cisim için Asterank kaydı bulunamadı. Yörünge verisi MPC kaynağından gösteriliyor.";
+    status.textContent = "No Asterank record was found for this body. Orbit data is shown from the MPC source.";
     stats.innerHTML = "";
     updateMiningCalc();
     return;
   }
 
-  status.textContent = "Asterank / JPL birleşik kayıtları";
+  status.textContent = "Combined Asterank / JPL records";
   const rows = [
-    ["Fiyat (price)", formatMoney(parseLooseNumber(asterank.price))],
-    ["Kâr (profit)", formatMoney(parseLooseNumber(asterank.profit))],
-    ["Delta-v (dv)", asterank.dv != null && asterank.dv !== "" ? `${formatNumber(asterank.dv, 3)} km/s` : "kayıt yok"],
-    ["Yakınlık", formatNumber(asterank.closeness, 3)],
-    ["Skor", formatNumber(asterank.score, 4)],
-    ["Spektral tip", asterank.spec || "veri yok"],
-    ["Çap", diameterLabel(item, asterank)],
-    ["Sınıf", asterank.class || item.orbitClass],
+    ["Price", formatMoney(parseLooseNumber(asterank.price))],
+    ["Profit", formatMoney(parseLooseNumber(asterank.profit))],
+    ["Delta-v (dv)", asterank.dv != null && asterank.dv !== "" ? `${formatNumber(asterank.dv, 3)} km/s` : "no record"],
+    ["Closeness", formatNumber(asterank.closeness, 3)],
+    ["Score", formatNumber(asterank.score, 4)],
+    ["Spectral type", asterank.spec || "no data"],
+    ["Diameter", diameterLabel(item, asterank)],
+    ["Class", asterank.class || normalizeOrbitClass(item.orbitClass)],
   ];
   stats.innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
   updateMiningCalc();
@@ -356,7 +398,7 @@ function renderAsterank(item, asterank) {
 function updateMiningCalc() {
   const launch = Number(document.getElementById("launch-cost").value);
   const scale = Number(document.getElementById("mission-scale").value);
-  document.getElementById("launch-cost-label").textContent = `${launch} milyon $`;
+  document.getElementById("launch-cost-label").textContent = `$${launch} million`;
   document.getElementById("mission-scale-label").textContent = String(scale);
 
   const item = state.selected;
@@ -364,7 +406,8 @@ function updateMiningCalc() {
   const asterank = state.asterank;
   const realDv = parseLooseNumber(asterank?.dv);
   const dv = realDv ?? estimateDeltaV(item);
-  const price = parseLooseNumber(asterank?.price) || 0;
+  const priceInfo = resolvePrice(item, asterank);
+  const price = priceInfo.value;
   const dvFactor = Math.pow(Math.max(dv, 3.2) / 5.8, 2.15);
   const missionCost = launch * 1e6 * (0.72 + scale / 90) * dvFactor;
   const extractableFraction = 0.000004 * scale;
@@ -372,24 +415,45 @@ function updateMiningCalc() {
   const maxBar = Math.max(missionCost, potential, 1);
 
   document.getElementById("mission-cost").textContent = formatMoney(missionCost);
-  document.getElementById("mission-return").textContent = price ? formatMoney(potential) : "Asterank fiyatı yok";
+  if (priceInfo.source === "asterank") {
+    document.getElementById("mission-return").textContent = formatMoney(potential);
+  } else if (priceInfo.source === "estimate") {
+    document.getElementById("mission-return").textContent = `${formatMoney(potential)} · estimate`;
+  } else if (priceInfo.source === "zero") {
+    document.getElementById("mission-return").textContent = "$0";
+  } else {
+    document.getElementById("mission-return").textContent = "No Asterank record";
+  }
   document.getElementById("cost-bar").style.width = `${(missionCost / maxBar) * 100}%`;
   document.getElementById("return-bar").style.width = `${(potential / maxBar) * 100}%`;
 
   const feasibility = document.getElementById("feasibility");
-  const dvNote = realDv ? `Asterank delta-v ${formatNumber(realDv, 3)} km/s` : `tahmini delta-v ${formatNumber(dv, 2)} km/s`;
+  const dvNote = realDv ? `Asterank delta-v ${formatNumber(realDv, 3)} km/s` : `estimated delta-v ${formatNumber(dv, 2)} km/s`;
+  if (priceInfo.source === "estimate") {
+    feasibility.className = "feasibility";
+    feasibility.textContent = `${dvNote}. Asterank price is ${priceInfo.reported === 0 ? "$0" : "missing"}; return was estimated from diameter and spectral type.`;
+    const ratio = potential / missionCost;
+    if (ratio >= 1.15) {
+      feasibility.className = "feasibility ok";
+      feasibility.textContent += ` Model return exceeds cost by ${formatNumber(ratio, 2)}x.`;
+    } else {
+      feasibility.className = "feasibility bad";
+      feasibility.textContent += " At this scale, model cost is above potential return.";
+    }
+    return;
+  }
   if (!price) {
     feasibility.className = "feasibility";
-    feasibility.textContent = `${dvNote}. Karşılaştırma için Asterank fiyatı gerekli.`;
+    feasibility.textContent = `${dvNote}. Asterank did not report a usable price for this body.`;
     return;
   }
   const ratio = potential / missionCost;
   if (ratio >= 1.15) {
     feasibility.className = "feasibility ok";
-    feasibility.textContent = `${dvNote}. Model getirisi maliyeti ${formatNumber(ratio, 2)} kat aşıyor.`;
+    feasibility.textContent = `${dvNote}. Model return exceeds cost by ${formatNumber(ratio, 2)}x.`;
   } else {
     feasibility.className = "feasibility bad";
-    feasibility.textContent = `${dvNote}. Bu ölçekte model maliyeti potansiyel getirinin üzerinde.`;
+    feasibility.textContent = `${dvNote}. At this scale, model cost is above potential return.`;
   }
 }
 
@@ -397,57 +461,68 @@ async function loadSkymorph(item, token) {
   const status = document.getElementById("sky-status");
   const viewer = document.getElementById("sky-viewer");
   viewer.classList.add("hidden");
-  status.textContent = "Skymorph / NEAT arşivi sorgulanıyor…";
+  status.textContent = "Querying the Skymorph / NEAT archive…";
   state.skyFrames = [];
   state.skyIndex = 0;
-  const params = new URLSearchParams({
-    name: item.name || "",
-    number: item.number || "",
-    readable_des: item.readable_des || "",
-  });
   try {
-    const response = await fetch(`/api/skymorph/search?${params}`);
-    const payload = await response.json();
+    const payload = await searchSkymorph(item);
     if (token !== state.selectionToken) return;
     if (payload.unreachable) {
-      status.textContent = "Skymorph arşivine şu anda ulaşılamadı. Görüntü uydurulmadı; biraz sonra yeniden deneyin.";
+      status.textContent = "The Skymorph archive is unreachable right now. No image was invented; try again shortly.";
       return;
     }
     const frames = Array.isArray(payload.results) ? payload.results.filter((frame) => frame.key) : [];
     if (!frames.length) {
-      status.textContent = "Bu asteroidin Skymorph / NEAT arşivinde teleskop karesi yok.";
+      status.textContent = "This asteroid has no telescope frame in the Skymorph / NEAT archive.";
       return;
     }
     state.skyFrames = frames;
-    status.textContent = `${frames.length} gerçek NEAT karesi bulundu.`;
+    status.textContent = `${frames.length} real NEAT frames found.`;
     viewer.classList.remove("hidden");
     showSkyFrame(0);
   } catch (error) {
     if (token !== state.selectionToken) return;
-    status.textContent = "Skymorph sorgusu başarısız oldu. Sahte görsel gösterilmiyor.";
+    status.textContent = "The Skymorph query failed. No fake image is shown.";
   }
 }
 
-function showSkyFrame(index) {
+async function showSkyFrame(index) {
   if (!state.skyFrames.length) return;
   const token = state.selectionToken;
   state.skyIndex = (index + state.skyFrames.length) % state.skyFrames.length;
   const frame = state.skyFrames[state.skyIndex];
   const img = document.getElementById("sky-image");
   const status = document.getElementById("sky-status");
-  status.textContent = `Kare ${state.skyIndex + 1}/${state.skyFrames.length} yükleniyor…`;
+  status.textContent = `Loading frame ${state.skyIndex + 1}/${state.skyFrames.length}…`;
+  const urls = await skyImageUrls(frame.key);
+  if (token !== state.selectionToken) return;
+  let urlIndex = 0;
+  let settled = false;
+  const failOrFallback = () => {
+    if (token !== state.selectionToken || settled) return;
+    urlIndex += 1;
+    if (urlIndex < urls.length) {
+      img.src = urls[urlIndex];
+      clearTimeout(showSkyFrame.timer);
+      showSkyFrame.timer = setTimeout(failOrFallback, 8000);
+      return;
+    }
+    settled = true;
+    status.textContent = "The real telescope image for this frame could not be loaded. Try the next frame; no fake image is shown.";
+  };
   img.onload = () => {
     if (token !== state.selectionToken) return;
-    status.textContent = `${state.skyFrames.length} gerçek NEAT karesi bulundu.`;
+    settled = true;
+    clearTimeout(showSkyFrame.timer);
+    status.textContent = `${state.skyFrames.length} real NEAT frames found.`;
   };
-  img.onerror = () => {
-    if (token !== state.selectionToken) return;
-    status.textContent = "Bu karenin gerçek teleskop görüntüsü şu anda alınamadı. Sonraki kareyi deneyin; sahte görsel gösterilmez.";
-  };
-  img.src = `/api/skymorph/fast_image?key=${encodeURIComponent(frame.key)}`;
+  img.onerror = failOrFallback;
+  img.src = urls[0];
+  clearTimeout(showSkyFrame.timer);
+  showSkyFrame.timer = setTimeout(failOrFallback, 8000);
   const [date, time] = String(frame.time || "").split(" ");
-  document.getElementById("sky-time").textContent = `${date || "tarih yok"} ${time || ""}`.trim();
-  document.getElementById("sky-mag").textContent = `Parlaklık: ${frame.mag ?? "yok"} kadir · kare ${state.skyIndex + 1}/${state.skyFrames.length}`;
+  document.getElementById("sky-time").textContent = `${date || "no date"} ${time || ""}`.trim();
+  document.getElementById("sky-mag").textContent = `Magnitude: ${frame.mag ?? "none"} mag · frame ${state.skyIndex + 1}/${state.skyFrames.length}`;
 }
 
 async function selectAsteroid(item) {
@@ -456,7 +531,7 @@ async function selectAsteroid(item) {
     state.asteroids.push(item);
     index = state.asteroids.length - 1;
     buildAsteroidMeshes(state.asteroids);
-    bodyCountEl.textContent = `${state.asteroids.length.toLocaleString("tr-TR")} asteroit`;
+    bodyCountEl.textContent = `${state.asteroids.length.toLocaleString("en-US")} asteroids`;
   }
   state.selected = state.asteroids[index];
   state.selectedIndex = index;
@@ -467,18 +542,12 @@ async function selectAsteroid(item) {
   drawSelectedOrbit(state.selected);
   updateSelectionVisuals();
   renderAsterank(state.selected, null);
-  document.getElementById("asterank-status").textContent = "Asterank verisi çekiliyor…";
+  document.getElementById("asterank-status").textContent = "Fetching Asterank data…";
 
-  const params = new URLSearchParams({
-    number: state.selected.number || "",
-    name: state.selected.name || "",
-    readable_des: state.selected.readable_des || "",
-  });
   try {
-    const response = await fetch(`/api/asterank?${params}`);
-    const payload = await response.json();
+    const result = await lookupAsterank(state.selected);
     if (token !== state.selectionToken) return;
-    state.asterank = payload.result || null;
+    state.asterank = result || null;
     renderAsterank(state.selected, state.asterank);
   } catch {
     if (token !== state.selectionToken) return;
@@ -542,17 +611,16 @@ async function runSearch(query) {
   });
   let results = local;
   try {
-    const response = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-    const payload = await response.json();
-    if (Array.isArray(payload.results) && payload.results.length) results = payload.results;
+    const remote = await searchAsteroids(q);
+    if (Array.isArray(remote) && remote.length) results = remote;
   } catch {
-    // yerel sonuçlarla devam
+    // continue with local results
   }
   results = rankSearchResults(results, q).slice(0, 8);
   const exact = results.filter((item) => scoreSearch(item, q.toLowerCase()) === 0);
   if (!results.length) {
     searchResults.classList.add("hidden");
-    showToast("Eşleşen asteroit bulunamadı.");
+    showToast("No matching asteroid found.");
     return;
   }
   if (exact.length === 1 || results.length === 1) {
@@ -592,19 +660,17 @@ async function boot() {
   resize();
   window.addEventListener("resize", resize);
   state.daysPerSecond = speedFromSlider(speedSlider.value);
-  speedLabel.textContent = `${state.daysPerSecond.toFixed(1)} gün/sn`;
+  speedLabel.textContent = `${state.daysPerSecond.toFixed(1)} days/s`;
 
   try {
-    const response = await fetch("/api/belt");
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || "Kuşak verisi alınamadı");
+    const payload = await loadBelt();
     state.asteroids = payload.asteroids || [];
     buildAsteroidMeshes(state.asteroids);
-    bodyCountEl.textContent = `${payload.count.toLocaleString("tr-TR")} asteroit · ${payload.neoCount} NEO`;
+    bodyCountEl.textContent = `${payload.count.toLocaleString("en-US")} asteroids · ${payload.neoCount} NEO`;
     loadingEl.classList.add("hidden");
   } catch (error) {
     loadingEl.querySelector("p").textContent = error.message;
-    bodyCountEl.textContent = "Veri alınamadı";
+    bodyCountEl.textContent = "Data unavailable";
   }
 
   requestAnimationFrame(animate);
@@ -612,11 +678,11 @@ async function boot() {
 
 playBtn.addEventListener("click", () => {
   state.playing = !state.playing;
-  playBtn.textContent = state.playing ? "Duraklat" : "Oynat";
+  playBtn.textContent = state.playing ? "Pause" : "Play";
 });
 speedSlider.addEventListener("input", () => {
   state.daysPerSecond = speedFromSlider(speedSlider.value);
-  speedLabel.textContent = `${state.daysPerSecond.toFixed(1)} gün/sn`;
+  speedLabel.textContent = `${state.daysPerSecond.toFixed(1)} days/s`;
 });
 resetBtn.addEventListener("click", () => {
   camera.position.copy(DEFAULT_CAMERA);
