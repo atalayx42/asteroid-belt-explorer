@@ -18,7 +18,7 @@ On first launch the server downloads the MPC catalog and writes it to `cache/bel
 
 ## GitHub Pages
 
-The `public/` folder is a static site. GitHub Pages serves `public/data/belt.json` and the browser calls the Asterank APIs directly, because those endpoints allow CORS. The local Node server is only needed for development.
+The `public/` folder is a static site and is published from the `gh-pages` branch. GitHub Pages serves the bundled belt catalog, and the browser calls the Asterank APIs directly, because those endpoints allow CORS. The local Node server is only needed for development.
 
 ## Data sources
 
